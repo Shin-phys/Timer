@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Class Timer</title>
+  <style>
+    :root{
+      --bg:#ffffff; --fg:#111111; --muted:#666666; --border:#d9d9d9;
+      --btnbg:#f3f3f3; --btnfg:#111111; --accent:#111111;
+      --shadow: 0 4px 18px rgba(0,0,0,.08);
+    }
+    body.dark{
+      --bg:#0b0b0b; --fg:#f4f4f4; --muted:#b0b0b0; --border:#2a2a2a;
+      --btnbg:#151515; --btnfg:#f4f4f4; --accent:#f4f4f4;
+      --shadow: 0 4px 18px rgba(0,0,0,.35);
+    }
+    html,body{height:100%;}
+    body{
+      margin:0; background:var(--bg); color:var(--fg);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Noto Sans JP", sans-serif;
+      user-select:none;
+    }
+    .topbar{
+      display:flex; gap:10px; align-items:center; justify-content:space-between;
+      padding:10px 12px; border-bottom:1px solid var(--border);
+      position:sticky; top:0; background:var(--bg); z-index:10;
+    }
+    .tabs{display:flex; gap:6px; align-items:center;}
+    .tab{
+      border:1px solid var(--border); background:var(--btnbg); color:var(--btnfg);
+      padding:8px 12px; border-radius:10px; font-weight:800; cursor:pointer;
+    }
+    .tab.active{outline:2px solid var(--accent); outline-offset:-2px;}
+    .controls-right{display:flex; gap:8px; align-items:center;}
+    .smallbtn{
+      border:1px solid var(--border); background:var(--btnbg); color:var(--btnfg);
+      padding:8px 10px; border-radius:10px; cursor:pointer; font-weight:800;
+    }
+
+    .wrap{
+      height: calc(100% - 54px);
+      display:flex; align-items:center; justify-content:center;
+      padding:18px; box-sizing:border-box;
+    }
+    .panel{
+      width:min(980px, 98vw);
+      border:1px solid var(--border);
+      border-radius:18px;
+      padding:16px;
+      box-shadow:var(--shadow);
+      box-sizing:border-box;
+    }
+
+    /* ===== Time display: bigger ===== */
+    .timebox{
+      width:100%;
+      border:1px solid var(--border);
+      border-radius:18px;
+      padding:18px 10px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      min-height:280px;          /* ← 少し高く */
+      box-sizing:border-box;
+    }
+    .time{
+      font-variant-numeric: tabular-nums;
+      letter-spacing:.02em;
+      font-weight:900;
+      font-size: clamp(88px, 14vw, 210px); /* ← さらに大きく */
+      line-height:1;
+    }
+
+    .section{margin-top:12px;}
+    .row{display:flex; gap:12px; flex-wrap:wrap;}
+
+    /* ===== Card height tighter ===== */
+    .card{
+      flex:1 1 260px;
+      border:1px solid var(--border);
+      border-radius:16px;
+      padding:12px;               /* ← 詰める */
+      box-sizing:border-box;
+    }
+    .cardtitle{
+      font-weight:900; color:var(--muted); letter-spacing:.02em;
+      margin:0 0 8px 0;            /* ← 詰める */
+    }
+
+    .adjgrid{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:10px;
+    }
+    .step{
+      border:1px solid var(--border);
+      border-radius:14px;
+      padding:10px;               /* ← 詰める */
+      display:flex;
+      flex-direction:column;
+      gap:8px;                    /* ← 詰める */
+    }
+    .stephead{
+      display:flex; justify-content:space-between; align-items:baseline; gap:8px;
+    }
+    .stephead .label{font-weight:900;}
+    .stephead .value{font-variant-numeric: tabular-nums; color:var(--muted); font-weight:800;}
+    .pmrow{display:grid; grid-template-columns: 1fr 1fr; gap:10px;}
+    .pmbtn{
+      border:1px solid var(--border);
+      background:var(--btnbg);
+      color:var(--btnfg);
+      padding:14px 10px;          /* ← 少し詰める */
+      border-radius:14px;
+      font-size:18px;
+      font-weight:900;
+      cursor:pointer;
+    }
+
+    .presetgrid{
+      display:grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap:10px;
+    }
+    @media (max-width:700px){
+      .presetgrid{grid-template-columns: repeat(3, minmax(0, 1fr));}
+    }
+    .presetbtn{
+      border:1px solid var(--border);
+      background:var(--btnbg);
+      color:var(--btnfg);
+      padding:14px 10px;
+      border-radius:14px;
+      font-weight:900;
+      cursor:pointer;
+    }
+
+    .bigrow{display:flex; gap:12px; margin-top:12px; flex-wrap:wrap;}
+    .bigbtn{
+      flex:1 1 220px;
+      border:1px solid var(--border);
+      background:var(--btnbg);
+      color:var(--btnfg);
+      padding:18px 16px;
+      border-radius:16px;
+      font-size:20px;
+      font-weight:900;
+      cursor:pointer;
+    }
+    .bigbtn.primary{outline:2px solid var(--accent); outline-offset:-2px;}
+
+    .mutedline{color:var(--muted); font-size:14px; margin-top:10px;}
+    .hidden{display:none !important;}
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="tabs">
+      <button class="tab active" id="tabCountdown" type="button">カウントダウン</button>
+      <button class="tab" id="tabStopwatch" type="button">ストップウォッチ</button>
+    </div>
+    <div class="controls-right">
+      <button class="smallbtn" id="btnSound" type="button">音：OFF</button>
+      <button class="smallbtn" id="btnTheme" type="button">背景切替</button>
+      <button class="smallbtn" id="btnFS" type="button">全画面</button>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="panel">
+
+      <!-- Countdown View -->
+      <div id="viewCountdown">
+        <div class="timebox">
+          <div class="time" id="cdTime">05:00</div>
+        </div>
+
+        <div class="section row">
+          <div class="card">
+            <div class="cardtitle">時間調整</div>
+            <div class="adjgrid">
+              <div class="step">
+                <div class="stephead">
+                  <div class="label">分</div>
+                  <div class="value" id="cdMinVal">5</div>
+                </div>
+                <div class="pmrow">
+                  <button class="pmbtn" id="cdMinPlus" type="button">＋</button>
+                  <button class="pmbtn" id="cdMinMinus" type="button">−</button>
+                </div>
+              </div>
+
+              <div class="step">
+                <div class="stephead">
+                  <div class="label">秒</div>
+                  <div class="value" id="cdSecVal">0</div>
+                </div>
+                <div class="pmrow">
+                  <button class="pmbtn" id="cdSecPlus" type="button">＋</button>
+                  <button class="pmbtn" id="cdSecMinus" type="button">−</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="cardtitle">プリセット</div>
+            <div class="presetgrid" id="presetGrid"></div>
+          </div>
+        </div>
+
+        <div class="bigrow">
+          <button class="bigbtn primary" id="cdStartPause" type="button">Start</button>
+          <button class="bigbtn" id="cdReset" type="button">Reset</button>
+        </div>
+
+        <div class="mutedline">ショートカット：S = Start/Stop　R = Reset</div>
+      </div>
+
+      <!-- Stopwatch View -->
+      <div id="viewStopwatch" class="hidden">
+        <div class="timebox">
+          <div class="time" id="swTime">00:00.0</div>
+        </div>
+
+        <div class="bigrow">
+          <button class="bigbtn primary" id="swStartPause" type="button">Start</button>
+          <button class="bigbtn" id="swReset" type="button">Reset</button>
+        </div>
+
+        <div class="mutedline">ショートカット：S = Start/Stop　R = Reset</div>
+      </div>
+
+    </div>
+  </div>
+
+<script>
+(() => {
+  // ---------- Utilities ----------
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+  function fmtMMSS(totalMs){
+    const totalSec = Math.ceil(totalMs / 1000);
+    const m = Math.floor(totalSec / 60);
+    const s = totalSec % 60;
+    return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  }
+  function fmtStopwatch(ms){
+    const totalSec = ms / 1000;
+    const m = Math.floor(totalSec / 60);
+    const s = Math.floor(totalSec % 60);
+    const t = Math.floor((ms % 1000) / 100); // 0.1 sec
+    return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${t}`;
+  }
+
+  // ---------- Tabs ----------
+  const tabCountdown = document.getElementById('tabCountdown');
+  const tabStopwatch = document.getElementById('tabStopwatch');
+  const viewCountdown = document.getElementById('viewCountdown');
+  const viewStopwatch = document.getElementById('viewStopwatch');
+
+  let activeTab = 'cd'; // 'cd' or 'sw'
+  function setTab(which){
+    activeTab = which;
+    const cd = which === 'cd';
+    tabCountdown.classList.toggle('active', cd);
+    tabStopwatch.classList.toggle('active', !cd);
+    viewCountdown.classList.toggle('hidden', !cd);
+    viewStopwatch.classList.toggle('hidden', cd);
+  }
+  tabCountdown.addEventListener('click', () => setTab('cd'));
+  tabStopwatch.addEventListener('click', () => setTab('sw'));
+
+  // ---------- Theme + Fullscreen ----------
+  document.getElementById('btnTheme').addEventListener('click', () => {
+    document.body.classList.toggle('dark');
+  });
+
+  // ✅ 全画面は生きています
+  document.getElementById('btnFS').addEventListener('click', async () => {
+    try{
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+      else await document.exitFullscreen();
+    } catch(e) {}
+  });
+
+  // ---------- Sound (Countdown only / Bell fixed) ----------
+const btnSound = document.getElementById('btnSound');
+let soundEnabled = false;
+
+let audioCtx = null;
+function ensureAudio(){
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{});
+}
+
+
+function beep(){
+  if (!soundEnabled) return;
+  ensureAudio();
+  if (!audioCtx) return;
+
+  // 目覚まし風：短いブザーを連続（約2秒）
+  const wave = 'square';   // ブザーっぽい
+  const baseFreq = 900;    // 基本の高さ
+  const pulseDur = 0.12;   // 1回の鳴動
+  const gap = 0.04;        // 休み
+  const repeats = 12;      // 回数（約 12*(0.12+0.04)=1.92s）
+
+  const base = audioCtx.currentTime;
+
+  for (let i = 0; i < repeats; i++){
+    const t0 = base + i * (pulseDur + gap);
+
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = wave;
+
+    // 周波数を少し揺らして“ピピピ感”を出す
+    const freq = baseFreq + (i % 2 === 0 ? 120 : -120);
+    o.frequency.setValueAtTime(freq, t0);
+
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.18, t0 + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + pulseDur);
+
+    o.connect(g);
+    g.connect(audioCtx.destination);
+
+    o.start(t0);
+    o.stop(t0 + pulseDur + 0.02);
+  }
+}
+  btnSound.addEventListener('click', () => {
+    soundEnabled = !soundEnabled;
+    btnSound.textContent = `音：${soundEnabled ? 'ON' : 'OFF'}`;
+    if (soundEnabled) ensureAudio();
+ 
+  });
+
+  // ---------- Countdown State ----------
+  const cdTimeEl = document.getElementById('cdTime');
+  const cdMinValEl = document.getElementById('cdMinVal');
+  const cdSecValEl = document.getElementById('cdSecVal');
+  const cdStartPauseBtn = document.getElementById('cdStartPause');
+  const cdResetBtn = document.getElementById('cdReset');
+
+  let cdSetMs = 5 * 60 * 1000;
+  let cdRunning = false;
+  let cdStartPerf = 0;
+  let cdRemainingMs = cdSetMs;
+  let cdAnimId = null;
+
+  const CD_MIN_STEP = 60 * 1000;
+  const CD_SEC_STEP = 10 * 1000;
+  const CD_MAX_MS = 99 * 60 * 1000 + 59 * 1000;
+
+  function cdRender(){
+    cdTimeEl.textContent = fmtMMSS(cdRemainingMs);
+    const totalSec = Math.ceil(cdRemainingMs / 1000);
+    const m = Math.floor(totalSec / 60);
+    const s = totalSec % 60;
+    cdMinValEl.textContent = m;
+    cdSecValEl.textContent = s;
+  }
+
+  function cdStop(){
+    cdRunning = false;
+    cdStartPauseBtn.textContent = 'Start';
+    if (cdAnimId) cancelAnimationFrame(cdAnimId);
+    cdAnimId = null;
+  }
+
+  function cdTick(){
+    if (!cdRunning) return;
+    const elapsed = performance.now() - cdStartPerf;
+    cdRemainingMs = clamp(cdSetMs - elapsed, 0, CD_MAX_MS);
+    cdRender();
+
+    if (cdRemainingMs <= 0){
+      cdStop();
+      beep(); // 音ON時のみ
+      return;
+    }
+    cdAnimId = requestAnimationFrame(cdTick);
+  }
+
+  function cdStart(){
+    if (cdSetMs <= 0) return;
+    cdRunning = true;
+    cdStartPauseBtn.textContent = 'Pause';
+    cdStartPerf = performance.now() - (cdSetMs - cdRemainingMs);
+    cdAnimId = requestAnimationFrame(cdTick);
+  }
+
+  function cdToggleStartStop(){
+    if (soundEnabled) ensureAudio(); // ユーザー操作で解放
+    if (!cdRunning) cdStart();
+    else cdStop();
+  }
+
+  function cdReset(){
+    cdStop();
+    cdRemainingMs = cdSetMs;
+    cdRender();
+  }
+
+  cdStartPauseBtn.addEventListener('click', cdToggleStartStop);
+  cdResetBtn.addEventListener('click', cdReset);
+
+  function cdAdjust(deltaMs){
+    cdSetMs = clamp(cdSetMs + deltaMs, 0, CD_MAX_MS);
+    if (!cdRunning){
+      cdRemainingMs = cdSetMs;
+    } else {
+      cdRemainingMs = clamp(cdRemainingMs + deltaMs, 0, CD_MAX_MS);
+      cdSetMs = clamp(cdRemainingMs + (performance.now() - cdStartPerf), 0, CD_MAX_MS);
+      cdStartPerf = performance.now() - (cdSetMs - cdRemainingMs);
+    }
+    cdRender();
+  }
+
+  document.getElementById('cdMinPlus').addEventListener('click', () => cdAdjust(+CD_MIN_STEP));
+  document.getElementById('cdMinMinus').addEventListener('click', () => cdAdjust(-CD_MIN_STEP));
+  document.getElementById('cdSecPlus').addEventListener('click', () => cdAdjust(+CD_SEC_STEP));
+  document.getElementById('cdSecMinus').addEventListener('click', () => cdAdjust(-CD_SEC_STEP));
+
+  // ---------- Presets ----------
+  const presetGrid = document.getElementById('presetGrid');
+  const presets = [
+    {label:'0:30', ms: 30*1000},
+    {label:'1:00', ms: 60*1000},
+    {label:'2:00', ms: 2*60*1000},
+    {label:'3:00', ms: 3*60*1000},
+    {label:'5:00', ms: 5*60*1000},
+    {label:'10:00', ms: 10*60*1000},
+    {label:'15:00', ms: 15*60*1000},
+    {label:'20:00', ms: 20*60*1000},
+  ];
+  presets.forEach(p => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'presetbtn';
+    b.textContent = p.label;
+    b.addEventListener('click', () => {
+      cdStop();
+      cdSetMs = clamp(p.ms, 0, CD_MAX_MS);
+      cdRemainingMs = cdSetMs;
+      cdRender();
+    });
+    presetGrid.appendChild(b);
+  });
+
+  // ---------- Stopwatch State ----------
+  const swTimeEl = document.getElementById('swTime');
+  const swStartPauseBtn = document.getElementById('swStartPause');
+  const swResetBtn = document.getElementById('swReset');
+
+  let swRunning = false;
+  let swStartPerf = 0;
+  let swElapsedMs = 0;
+  let swAnimId = null;
+
+  function swRender(){ swTimeEl.textContent = fmtStopwatch(swElapsedMs); }
+  function swStop(){
+    swRunning = false;
+    swStartPauseBtn.textContent = 'Start';
+    if (swAnimId) cancelAnimationFrame(swAnimId);
+    swAnimId = null;
+  }
+  function swTick(){
+    if (!swRunning) return;
+    swElapsedMs = performance.now() - swStartPerf;
+    swRender();
+    swAnimId = requestAnimationFrame(swTick);
+  }
+  function swStart(){
+    swRunning = true;
+    swStartPauseBtn.textContent = 'Pause';
+    swStartPerf = performance.now() - swElapsedMs;
+    swAnimId = requestAnimationFrame(swTick);
+  }
+  function swToggleStartStop(){
+    if (!swRunning) swStart();
+    else swStop();
+  }
+  function swReset(){
+    swStop();
+    swElapsedMs = 0;
+    swRender();
+  }
+
+  swStartPauseBtn.addEventListener('click', swToggleStartStop);
+  swResetBtn.addEventListener('click', swReset);
+
+  // ---------- Keyboard shortcuts ----------
+  // ✅ S: Start/Stop, R: Reset（現在のタブに効く）
+  window.addEventListener('keydown', (e) => {
+    // 入力欄がない設計ですが、念のため
+    if (e.repeat) return;
+
+    const k = e.key.toLowerCase();
+    if (k === 's'){
+      e.preventDefault();
+      if (activeTab === 'cd') cdToggleStartStop();
+      else swToggleStartStop();
+    }
+    if (k === 'r'){
+      e.preventDefault();
+      if (activeTab === 'cd') cdReset();
+      else swReset();
+    }
+  });
+
+  // ---------- Init ----------
+  cdRemainingMs = cdSetMs;
+  cdRender();
+  swRender();
+})();
+</script>
+</body>
+</html>
